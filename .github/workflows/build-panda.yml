@@ -1,0 +1,80 @@
+name: 编译熊猫mini版 CarWithin
+
+# 手动点一下按钮就能编译，不需要触发条件
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # GitHub 免费提供的 Mac 服务器，自带最新版 Xcode，与你的 Mac 系统版本无关
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: 下载项目源码
+        uses: actions/checkout@v4
+        with:
+          repository: xmz28/CarWithin
+          ref: main
+          fetch-depth: 1
+
+      - name: 查看 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 应用熊猫mini补丁
+        run: |
+          set -euo pipefail
+          # 补丁文件由你上传到仓库根目录，文件名必须是 panda.patch
+          test -f panda.patch || { echo "::error::找不到 panda.patch，请把它上传到仓库根目录"; exit 1; }
+          git apply panda.patch
+          echo "补丁已应用"
+          grep -c pandaMini App/MotorcycleProfile.swift
+
+      - name: 生成 Xcode 工程
+        run: |
+          set -euo pipefail
+          # 删除仓库自带的工程文件，让脚本从零生成，避免读到旧配置
+          rm -rf TDSCarKit.xcodeproj
+          python3 Tools/generate_project.py
+          test -f TDSCarKit.xcodeproj/project.pbxproj
+          echo "工程生成成功"
+
+      - name: 编译 iOS 真机包
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project TDSCarKit.xcodeproj \
+            -scheme TDSCarKit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination generic/platform=iOS \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER=com.hanlinzhou.SameDeviceCarPlayPoC \
+            -derivedDataPath build/source \
+            build
+
+      - name: 打包成 IPA
+        run: |
+          set -euo pipefail
+          APP="build/source/Build/Products/Release-iphoneos/TDSCarKit.app"
+          test -d "$APP" || { echo "::error::找不到编译产物 $APP"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          find Payload -name '.DS_Store' -delete
+          zip -qry CarWithin-熊猫mini-unsigned.ipa Payload
+          ls -lh CarWithin-熊猫mini-unsigned.ipa
+          echo "验证包内容："
+          unzip -l CarWithin-熊猫mini-unsigned.ipa | tail -n 8
+
+      - name: 上传 IPA（在这里下载）
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-熊猫mini-IPA
+          path: CarWithin-熊猫mini-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
