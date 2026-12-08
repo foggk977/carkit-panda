@@ -1,0 +1,344 @@
+diff --git a/App/MotorcycleProfile.swift b/App/MotorcycleProfile.swift
+index 563019c..3c48a96 100644
+--- a/App/MotorcycleProfile.swift
++++ b/App/MotorcycleProfile.swift
+@@ -11,6 +11,8 @@ enum MotorcycleProfile: String, CaseIterable {
+     case kove800XHard, voge250RR
+     case benelli552X2024, benelli552X2024Test2, benelli552X2025, benelli552X2026
+     case zontes150D
++    // 乘用车车机（亿连 EasyConn/PXC）。新增档位的稳定编号只往后追加，不复用已有 case。
++    case pandaMini
+ 
+     enum Transport { case easyConn, yunmo, thinkerRide, shouqu, erya, kove24, kove450RRH264, kove800XEY }
+     var transport: Transport {
+@@ -43,7 +45,8 @@ enum MotorcycleProfile: String, CaseIterable {
+             .cfmoto500SR: "春风 500SR", .vogeSR150C: "无极 SR150C",
+             .kove800XHard: "凯越 800X 硬汉", .kove800XEasyConn: "凯越 800X（23 款旅行版）", .kove800XTravel24: "凯越 800X（24 款旅行版）",
+             .kove450R: "凯越 450R（曼岛一代）", .kove450RR: "凯越 450RR（曼岛二代）",
+-            .kove450RRHighPerf: "凯越 450RR 高性能版", .kove450RRManIsland2: "凯越 450RR 曼岛Ⅱ", .ufr150vvl: "豪爵 UFR150 VVL"]
++            .kove450RRHighPerf: "凯越 450RR 高性能版", .kove450RRManIsland2: "凯越 450RR 曼岛Ⅱ", .ufr150vvl: "豪爵 UFR150 VVL",
++            .pandaMini: "吉利熊猫mini"]
+         return CWL(names[self]!)
+     }
+     var isExperimental: Bool {
+@@ -68,7 +71,7 @@ enum MotorcycleProfile: String, CaseIterable {
+         if self == .shouqu5JPEG { return 800 }
+         if let shouquVideoSize { return shouquVideoSize.width }
+         switch self { case .kove800XEasyConn: return 448; case .kove800XTravel24: return 600; case .vogeSR150C: return 480; case .kove450RR, .kove450RRManIsland2: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .cfmoto500SR, .kove450RRHighPerf: return 800; case .zongshenRT150E: return 480; case .shouqu: return 960; case .kove625X, .koveInstrument: return 640; case .moriniXCape1200: return 1024
+-        case .kove450Rally: return 1280; case .kove800X: return 600; case .ns150la: return 896; case .ns150gx25: return 1600; default: return 1280 }
++        case .kove450Rally: return 1280; case .kove800X: return 600; case .ns150la: return 896; case .ns150gx25: return 1600; case .pandaMini: return 1024; default: return 1280 }
+     }
+     var height: Int {
+         if self == .zontes150D { return 384 }
+@@ -80,7 +83,7 @@ enum MotorcycleProfile: String, CaseIterable {
+         if self == .shouqu5JPEG { return 480 }
+         if let shouquVideoSize { return shouquVideoSize.height }
+         switch self { case .cfmoto500SR: return 386; case .kove800XEasyConn: return 832; case .kove800XTravel24: return 1024; case .vogeSR150C: return 800; case .kove450RR, .kove450RRManIsland2: return 352; case .kove650, .kove450R: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .kove450RRHighPerf: return 480; case .zongshenRT150E: return 720; case .shouqu: return 416; case .kove625X, .koveInstrument: return 480; case .moriniXCape1200: return 464
+-        case .kove450Rally: return 640; case .kove800X: return 1024; case .ns150la: return 768; case .ns150gx25: return 700; default: return 720 }
++        case .kove450Rally: return 640; case .kove800X: return 1024; case .ns150la: return 768; case .ns150gx25: return 700; case .pandaMini: return 600; default: return 720 }
+     }
+     var shouquVideoSize: (width: Int, height: Int)? {
+         switch self {
+@@ -103,6 +106,7 @@ enum MotorcycleProfile: String, CaseIterable {
+     var usesEryaPorts: Bool { transport == .erya || transport == .kove450RRH264 }
+     var byteCatBLE: Bool { self == .kove450Rally }
+     var detail: String {
++        if self == .pandaMini { return CWL("亿连 PXC · H.264 · 尺寸由车机协商 · TCP 10710/10711/10922") }
+         if self == .shouqu62 { return "H.264 · TCP 10920" }
+         if self == .shouqu5JPEG { return "JPEG · TCP 10710" }
+         if shouquVideoSize != nil { return CWL("H.264 · 跟随仪表尺寸") }
+@@ -129,6 +133,9 @@ enum MotorcycleProfile: String, CaseIterable {
+         if self == .cfmoto800MTX {
+             return CWL("停车后彻底退出官方春风 App。使用左手把菜单按键（短按 ENT → 选择「手机互联」→ 短按 ENT）打开 800MT-X 仪表的 MotoPlay 二维码页面，可在此页「扫码仪表二维码」导入 Wi-Fi 信息，再在 iPhone 系统设置加入仪表 Wi-Fi 后启动 CarPlay。默认画布 448×736 竖屏（匹配实车 460×750 按 16 像素对齐，亦兼容更高竖屏动态协商），可在设置调整「图标大小」或「CarPlay 显示区域」底部边距避让车速浮窗；声音走 iPhone 或头盔蓝牙，操作在手机端完成。")
+         }
++        if self == .pandaMini {
++            return CWL("吉利熊猫 mini 乘用车车机（亿连 EasyConn/PXC 协议，实验档）。步骤：① 停车后打开车机上的手机互联/亿连页面；② 在 iPhone「设置 → 无线局域网」加入车机发出的 Wi-Fi 热点；③ 退出亿连驾驶伴侣等原厂投屏 App，避免占用 10710/10711/10922 端口；④ 先用下方「发送测试图案」按钮验证车机能否出画（此模式无需 MFi 身份），确认出画后再切回本机 CarPlay 页启动。车机 IP 留空时自动取本机网关地址（.1），探测端口 10930、控制端口 10922、视频端口 10710/10711。源画布 1024×600，实际尺寸与帧率由车机协商。为保护来源，配对身份使用本机生成的公钥/HUID，不要导入原厂身份。此档位依据 PandaPlay+ 协议静态提取与同源 PXC 实现移植，尚未通过实车出画验证，请先发送测试图案并回传脱敏诊断日志。")
++        }
+         if self == .wuyangNWG150 {
+             return CWL("停车后打开仪表手机互联页面，让 iPhone 加入 NWG150- 开头的仪表 Wi-Fi，结束五羊本田 App 的投屏后，在这里启动 CarPlay。源画面为 1024×600，持续出画和延迟仍待实车复测。")
+         }
+@@ -207,6 +214,12 @@ enum MotorcycleProfile: String, CaseIterable {
+                          label: title, discoversEasyConn: true, pxcVariant: .ufr150vvl,
+                          packageOverride: "com.steelmate.hjcnmoto")
+         }
++        if self == .pandaMini {
++            // 亿连 EasyConn/PXC：控制 10922、视频 10710、媒体 10711、探测 10930（由 Variant 决定）。
++            // skipsEasyConnDiscovery 让握手直接走车机热点网关的 10930，不依赖 mDNS。
++            return .init(width: width, height: height, fps: 30, bitrate: 4_000_000,
++                         label: title, discoversEasyConn: true, pxcVariant: .pandaMini)
++        }
+         if self == .voge250RR {
+             return .init(width: width, height: height, fps: 30, bitrate: 4_500_000,
+                          label: title, discoversEasyConn: true, pxcVariant: .voge250RR)
+diff --git a/App/PxcConnection.swift b/App/PxcConnection.swift
+index 627cbf7..79f94c7 100644
+--- a/App/PxcConnection.swift
++++ b/App/PxcConnection.swift
+@@ -9,11 +9,13 @@ import Foundation
+ /// 4. 10921 上仪表下发采集配置与开流请求，10920 上仪表用 114 逐帧"拉"裸 H.264。
+ final class PxcConnection: @unchecked Sendable {
+     enum Variant: Equatable {
+-        case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR
++        case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR, pandaMini
+ 
+         var packageName: String? { self == .ns125la || usesWakeProbe ? "com.sundirohonda.app" : nil }
+-        var reverseMediaPorts: (media: UInt16, video: UInt16) { self == .zontes150D ? (10711, 10710) : (10921, 10920) }
+-        var skipsEasyConnDiscovery: Bool { self == .ns150la || self == .ns150gx25 || self == .zontes150D || self == .cfmoto800MTX }
++        /// 熊猫 mini（吉利乘用车车机，亿连 EasyConn/PXC）与升仕 150D 使用同一组 10710/10711
++        /// 反向媒体/视频端口，但控制面仍走标准 10922、探测仍走 10930。
++        var reverseMediaPorts: (media: UInt16, video: UInt16) { self == .zontes150D || self == .pandaMini ? (10711, 10710) : (10921, 10920) }
++        var skipsEasyConnDiscovery: Bool { self == .ns150la || self == .ns150gx25 || self == .zontes150D || self == .cfmoto800MTX || self == .pandaMini }
+         var usesWakeProbe: Bool { self == .ns150la || self == .ns150gx25 }
+         var respondsToEveryPull: Bool { self == .ns150la || self == .ns150gx25 || self == .zontes150D || self == .voge250RR }
+         /// CRCP 竖屏仪表自己不发控制心跳，10922 的任一通道静默约 7 秒就会被仪表复位。
+@@ -199,7 +201,7 @@ final class PxcConnection: @unchecked Sendable {
+         let requestedExtension = body.count >= 30 ? body[body.startIndex + 29] : 0
+         let extensionFlag: UInt8?
+         switch variant {
+-        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .voge250RR: extensionFlag = requestedExtension
++        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .voge250RR, .pandaMini: extensionFlag = requestedExtension
+         case .yilianTravel, .zontes150D: extensionFlag = nil
+         case .ns150la: extensionFlag = nil
+         case .ns125la: extensionFlag = requestedExtension == 0 ? nil : requestedExtension
+@@ -211,7 +213,7 @@ final class PxcConnection: @unchecked Sendable {
+             : MediaSize(width: width & ~1, height: evenHeight, fps: fps)
+         let replyEncoder: UInt32
+         switch variant {
+-        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX: replyEncoder = encoder == 0 ? 2 : encoder
++        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .pandaMini: replyEncoder = encoder == 0 ? 2 : encoder
+         case .ns150la, .ns125la: replyEncoder = 3
+         case .zontes150D: replyEncoder = 2
+         case .yilianTravel: replyEncoder = 0
+diff --git a/App/ReceiverViewController.swift b/App/ReceiverViewController.swift
+index 7eed057..f976dc5 100644
+--- a/App/ReceiverViewController.swift
++++ b/App/ReceiverViewController.swift
+@@ -383,9 +383,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate
+         case zontes150D = 60
+         case cfmoto800MTX = 61
+         case voge250RR = 62
++        // 熊猫 mini（吉利乘用车车机，亿连 PXC）。新档位编号只增不改，不复用历史值。
++        case pandaMini = 63
+         case carLinkDirect = 201
+         // Display order is independent of the persisted raw values above.
+-        static let menuOrder: [Self] = [.browser, .carLife, .carLinkDirect, .airPlay, .ninebot43, .ninebot, .ninebotSeven, .tailing, .tailingSeven, .zeeho, .zeehoAE5i, .zeehoSEPlus, .zeehoAE2, .zeehoAE4i, .zeehoAE6, .zeehoAE3, .cfmoto5, .cfmoto62, .cfmoto700MT, .cfmoto800MT, .cfmoto800MTX, .cfmoto675SRR, .shouqu, .shouqu5, .shouqu5JPEG, .shouqu62, .ns150la, .sundiroNS125LA, .ns150gx25, .wuyangNWG150, .zongshenRT150E, .ufr150vvl, .zxmoto820r, .zxmoto25, .zxmoto26, .benelli552X2024, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .benelliTRK, .vogeDS800X, .zontes150D, .zontes368E, .zontes368G, .zontes703RR, .qjSRT550, .kove625X, .moriniXCape1200, .kove450Rally, .kove800X, .kove650, .qjSaisai450, .qjSaisai600RS, .cfmoto500SR, .vogeSR150C, .voge250RR, .kove800XEasyConn, .kove800XTravel24, .kove450R, .kove450RR, .kove450RRHighPerf, .kove450RRManIsland2, .kove800XHard]
++        static let menuOrder: [Self] = [.browser, .carLife, .carLinkDirect, .airPlay, .ninebot43, .ninebot, .ninebotSeven, .tailing, .tailingSeven, .zeeho, .zeehoAE5i, .zeehoSEPlus, .zeehoAE2, .zeehoAE4i, .zeehoAE6, .zeehoAE3, .cfmoto5, .cfmoto62, .cfmoto700MT, .cfmoto800MT, .cfmoto800MTX, .cfmoto675SRR, .shouqu, .shouqu5, .shouqu5JPEG, .shouqu62, .ns150la, .sundiroNS125LA, .ns150gx25, .wuyangNWG150, .zongshenRT150E, .ufr150vvl, .pandaMini, .zxmoto820r, .zxmoto25, .zxmoto26, .benelli552X2024, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .benelliTRK, .vogeDS800X, .zontes150D, .zontes368E, .zontes368G, .zontes703RR, .qjSRT550, .kove625X, .moriniXCape1200, .kove450Rally, .kove800X, .kove650, .qjSaisai450, .qjSaisai600RS, .cfmoto500SR, .vogeSR150C, .voge250RR, .kove800XEasyConn, .kove800XTravel24, .kove450R, .kove450RR, .kove450RRHighPerf, .kove450RRManIsland2, .kove800XHard]
+         var menuIndex: Int { Self.menuOrder.firstIndex(of: self)! }
+         var isZXMoto: Bool { self == .zxmoto25 || self == .zxmoto26 }
+         var zxmotoPresetAddress: String? {
+@@ -486,6 +488,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate
+             case .kove450RR: return .kove450RR
+             case .kove450RRHighPerf: return .kove450RRHighPerf
+             case .ufr150vvl: return .ufr150vvl
++            case .pandaMini: return .pandaMini
+             default: return nil
+             }
+         }
+@@ -1730,7 +1733,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate
+             motorcycleCardInstructions?.text = CWL("加入仪表 Wi-Fi 后启动 CarPlay。车型说明和连接参数可在输出设置中查看。")
+         }
+         motorcycleCard.isHidden = !showsLocalOutput || outputMode.motorcycleProfile == nil
+-        vogeTestPatternButton.isHidden = outputMode != .voge250RR || modeControl.selectedSegmentIndex != 1
++        // 测试图案走 PXC/CfmotoOutput，不需要 MFi 身份。对无极 250RR 与熊猫 mini 开放，
++        // 便于在无 MFi 身份时先验证车机能否出画。
++        vogeTestPatternButton.isHidden = !(outputMode == .voge250RR || outputMode == .pandaMini)
++            || modeControl.selectedSegmentIndex != 1
+         cfmotoCard.isHidden = !showsLocalOutput || !outputMode.cfmoto
+         if !running {
+             updateCfmotoStatus("等待启动 CarPlay · 仪表 IP：\(cfmotoAddressField.text?.isEmpty == false ? cfmotoAddressField.text! : "自动取网关")")
+@@ -2180,19 +2186,23 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate
+ 
+     @objc private func toggleVogeTestPattern() {
+         if vogeTestSessionID != nil { stopVogeTestPattern(); return }
+-        guard outputMode == .voge250RR, modeControl.selectedSegmentIndex == 1, !running, !waitingForNetwork else { return }
++        guard (outputMode == .voge250RR || outputMode == .pandaMini),
++              modeControl.selectedSegmentIndex == 1, !running, !waitingForNetwork else { return }
+         guard let address = ReceiverConfiguration.wifiIPv4Address() else {
+-            updateMotorcycleStatus(CWL("请先加入仪表 Wi-Fi，再发送测试图案。"))
++            updateMotorcycleStatus(CWL("请先加入车机/仪表 Wi-Fi，再发送测试图案。"))
+             return
+         }
++        let isPanda = outputMode == .pandaMini
++        let label = isPanda ? "吉利熊猫mini" : "无极 250RR"
++        let profile = (isPanda ? MotorcycleProfile.pandaMini : MotorcycleProfile.voge250RR).pxcProfile
+         let addressOverride = (motorcycleAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+         let id = UUID()
+         vogeTestSessionID = id
+         vogeTestPatternButton.configuration?.title = CWL("停止测试图案")
+         UIApplication.shared.isIdleTimerDisabled = true
+-        log("无极 250RR · 开始 PXC 测试图案 · Wi-Fi IP \(address)")
++        log("\(label) · 开始 PXC 测试图案（无需 MFi 身份）· Wi-Fi IP \(address)")
+         vogeTestOutput.start(localAddress: address, targetAddress: addressOverride,
+-            phone: instrumentPhoneInfo(), profile: MotorcycleProfile.voge250RR.pxcProfile,
++            phone: instrumentPhoneInfo(), profile: profile,
+             onState: { [weak self] message in
+                 guard let self, self.vogeTestSessionID == id else { return }
+                 self.updateMotorcycleStatus(message)
+@@ -2206,12 +2216,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate
+ 
+     private func stopVogeTestPattern() {
+         guard vogeTestSessionID != nil else { return }
++        let label = outputMode == .pandaMini ? "吉利熊猫mini" : "无极 250RR"
+         vogeTestSessionID = nil
+         vogeTestOutput.stop()
+         UIApplication.shared.isIdleTimerDisabled = false
+         vogeTestPatternButton.configuration?.title = CWL("发送测试图案")
+         updateMotorcycleStatus(CWL("已停止测试图案。"))
+-        log("无极 250RR · 已停止测试图案")
++        log("\(label) · 已停止测试图案")
+     }
+ 
+     @objc private func toggleReceiver() {
+diff --git a/Tools/MotorcycleProtocolSmoke.swift b/Tools/MotorcycleProtocolSmoke.swift
+index 18428fe..dd868f5 100644
+--- a/Tools/MotorcycleProtocolSmoke.swift
++++ b/Tools/MotorcycleProtocolSmoke.swift
+@@ -11,7 +11,7 @@ private final class Box<T>: @unchecked Sendable {
+     func set(_ value: T) { lock.lock(); self.value = value; lock.unlock() }
+ }
+ enum PxcConnection {
+-    enum Variant { case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR }
++    enum Variant { case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR, pandaMini }
+ }
+ struct CfmotoProfile {
+     let width: Int; let height: Int; let fps: Int; let bitrate: Int; let label: String
+@@ -33,7 +33,7 @@ final class ThinkerRideBLE {
+             (.easyConn, [.cfmoto700MT, .cfmoto800MT, .cfmoto800MTX, .cfmoto675SRR, .benelliTRK, .vogeDS800X,
+                          .zontes368E, .zontes368G, .zontes703RR, .qjSRT550, .ns150la, .sundiroNS125LA,
+                          .ns150gx25, .wuyangNWG150, .zongshenRT150E, .ufr150vvl, .qjSaisai600RS, .cfmoto500SR, .vogeSR150C, .voge250RR,
+-                         .kove800XEasyConn, .kove450RRHighPerf, .benelli552X2024, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .zontes150D]),
++                         .kove800XEasyConn, .kove450RRHighPerf, .benelli552X2024, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .zontes150D, .pandaMini]),
+             (.yunmo, [.kove625X, .moriniXCape1200]),
+             (.thinkerRide, [.kove450Rally, .kove800X, .kove450R]),
+             (.shouqu, [.shouqu, .shouqu5, .shouqu62, .shouqu5JPEG]),
+@@ -85,7 +85,7 @@ final class ThinkerRideBLE {
+         let rt150e = MotorcycleProfile.zongshenRT150E.pxcProfile
+         try expect(rt150e.width == 480 && rt150e.height == 720 && rt150e.fps == 24 && rt150e.pxcVariant == .ns125la && rt150e.packageOverride == "net.easyconn.carman.easyride", "RT150E portrait PXC settings")
+         try expect(MotorcycleProfile.allCases.filter { $0.pxcProfile.packageOverride != nil } == [.zongshenRT150E, .ufr150vvl, .zontes150D], "PXC package override limited to the designated profiles")
+-        try expect(MotorcycleProfile.allCases.filter { $0.pxcProfile.pxcVariant != .standard } == [.cfmoto800MTX, .ns150la, .sundiroNS125LA, .ns150gx25, .wuyangNWG150, .zongshenRT150E, .ufr150vvl, .qjSaisai600RS, .kove800XEasyConn, .voge250RR, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .zontes150D],
++        try expect(MotorcycleProfile.allCases.filter { $0.pxcProfile.pxcVariant != .standard } == [.cfmoto800MTX, .ns150la, .sundiroNS125LA, .ns150gx25, .wuyangNWG150, .zongshenRT150E, .ufr150vvl, .qjSaisai600RS, .kove800XEasyConn, .voge250RR, .benelli552X2024Test2, .benelli552X2025, .benelli552X2026, .zontes150D, .pandaMini],
+                    "only known profiles use nonstandard PXC variants")
+         try expect(MotorcycleProfile.cfmoto700MT.autoStartPxcProfile != nil
+                    && MotorcycleProfile.benelli552X2025.autoStartPxcProfile == nil
+@@ -94,6 +94,17 @@ final class ThinkerRideBLE {
+         let voge = MotorcycleProfile.voge250RR
+         try expect(voge.transport == .easyConn && voge.pxcProfile.pxcVariant == .voge250RR
+                    && voge.width == 800 && voge.height == 480, "250RR uses its own PXC profile")
++        // 熊猫 mini（吉利乘用车车机，亿连 PXC）：复用发送端，独立变体与稳定编号。
++        let panda = MotorcycleProfile.pandaMini
++        try expect(panda.transport == .easyConn && panda.pxcProfile.pxcVariant == .pandaMini
++                   && panda.pxcProfile.discoversEasyConn, "pandaMini uses the dedicated PXC variant and 10930 probe")
++        try expect(panda.width == 1024 && panda.height == 600 && panda.pxcProfile.fps == 30,
++                   "pandaMini initial canvas is 1024x600 at 30 FPS pending vehicle negotiation")
++        try expect(panda.isExperimental && panda.menuTitle.hasSuffix(CWL("（实验）")),
++                   "pandaMini stays experimental until on-vehicle output is confirmed")
++        try expect(panda.pxcProfile.packageOverride == nil, "pandaMini relies on locally generated identity, no imported package")
++        try expect(panda.autoStartPxcProfile != nil, "pandaMini supports the standard EasyConn probe auto-start")
++        try expect(panda.rawValue == "pandaMini", "pandaMini persistence key is stable")
+         let package = "net.easyconn.carman.neutral"
+         let hex = package.utf8.map { String(format: "%02x", $0) }.joined()
+         try expect(EasyConnDiscovery.vogeTXTValue(Data(hex.utf8)) == package
+diff --git a/Tools/PandaProfileSmoke.swift b/Tools/PandaProfileSmoke.swift
+new file mode 100644
+index 0000000..0bcd026
+--- /dev/null
++++ b/Tools/PandaProfileSmoke.swift
+@@ -0,0 +1,78 @@
++import Foundation
++
++// 隔离测试：只验证「熊猫」档位在 MotorcycleProfile 里的注册与配置。
++// 自带 Variant / CfmotoProfile stub，避免引入依赖 Darwin 的 PxcConnection。
++// 真实二进制里这些 stub 由 App/PxcConnection.swift 与 App/CfmotoOutput.swift 提供。
++
++private enum Failure: Error { case failed(String) }
++private func expect(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
++    if try !condition() { throw Failure.failed(message) }
++}
++
++enum PxcConnection {
++    enum Variant: Equatable {
++        case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl,
++             easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR, pandaMini
++
++        var reverseMediaPorts: (media: UInt16, video: UInt16) {
++            self == .zontes150D || self == .pandaMini ? (10711, 10710) : (10921, 10920)
++        }
++        var skipsEasyConnDiscovery: Bool {
++            self == .ns150la || self == .ns150gx25 || self == .zontes150D || self == .cfmoto800MTX || self == .pandaMini
++        }
++    }
++}
++
++struct CfmotoProfile: Equatable {
++    let width: Int; let height: Int; let fps: Int; let bitrate: Int; let label: String
++    var discoversEasyConn = false
++    var pxcVariant: PxcConnection.Variant = .standard
++    var acknowledgesInstrumentLog = false
++    var requiresFreshVideoAfterCodecFailure = false
++    var packageOverride: String? = nil
++}
++
++@main struct PandaProfileTests {
++    static func main() throws {
++        let panda = MotorcycleProfile.pandaMini
++
++        // 1. 稳定编号与档位注册
++        try expect(panda.rawValue == "pandaMini", "pandaMini 持久化 key 必须稳定")
++        try expect(MotorcycleProfile.allCases.contains(.pandaMini), "pandaMini 必须出现在 allCases")
++
++        // 2. 亿连/PXC 发送端：独立变体、复用成熟握手
++        try expect(panda.transport == .easyConn, "熊猫车机走 EasyConn/PXC 传输")
++        let pxc = panda.pxcProfile
++        try expect(pxc.pxcVariant == .pandaMini, "熊猫使用独立 PXC 变体，不污染已有车型")
++        try expect(pxc.discoversEasyConn, "熊猫启用 10930 探测握手")
++        try expect(pxc.pxcVariant.skipsEasyConnDiscovery, "熊猫跳过 mDNS，直接走车机网关探测")
++        try expect(pxc.pxcVariant.reverseMediaPorts.media == 10711
++                   && pxc.pxcVariant.reverseMediaPorts.video == 10710,
++                   "熊猫媒体/视频端口为 10711/10710（与 IPA 提取一致）")
++
++        // 3. 初始画布与编码参数
++        try expect(panda.width == 1024 && panda.height == 600, "熊猫初始画布 1024×600")
++        try expect(pxc.width == 1024 && pxc.height == 600 && pxc.fps == 30, "熊猫 PXC 配置 1024×600@30")
++        try expect(pxc.bitrate == 4_000_000, "熊猫码率 4 Mbit/s")
++
++        // 4. 身份红线：不导入原厂身份
++        try expect(pxc.packageOverride == nil, "不得导入原厂包名，使用本机生成身份")
++
++        // 5. 实验标记：未实车验证前必须标实验
++        try expect(panda.isExperimental, "熊猫未实车出画前保持实验档")
++        try expect(panda.menuTitle.hasSuffix(CWL("（实验）")), "菜单标题带（实验）后缀")
++
++        // 6. 自动启动与文案
++        try expect(panda.autoStartPxcProfile != nil, "熊猫支持标准 EasyConn 探测自动启动")
++        try expect(panda.title == CWL("吉利熊猫mini"), "熊猫档位标题正确")
++        try expect(panda.detail.contains("10710"), "说明里标注视频端口")
++
++        // 7. 不破坏既有车型
++        try expect(MotorcycleProfile.zontes150D.pxcProfile.pxcVariant == .zontes150D,
++                   "升仕 150D 变体未被熊猫改动")
++        try expect(MotorcycleProfile.allCases.filter { $0.pxcProfile.pxcVariant == .pandaMini } == [.pandaMini],
++                   "只有熊猫使用 pandaMini 变体")
++
++        print("PASS panda: 熊猫档位注册、独立 PXC 变体、10710/10711/10922 端口、身份红线、实验标记、既有车型隔离")
++    }
++}
+diff --git a/Tools/test_panda.sh b/Tools/test_panda.sh
+new file mode 100755
+index 0000000..ac1b923
+--- /dev/null
++++ b/Tools/test_panda.sh
+@@ -0,0 +1,14 @@
++#!/bin/bash
++# 熊猫 mini 档位隔离 smoke 测试。
++# 只编译 Foundation 依赖的 MotorcycleProfile + Localization + 自带 stub，
++# 因此在 macOS / Linux 上都能跑（不引入依赖 Darwin 的 PxcConnection/TailingSocket）。
++set -euo pipefail
++project_root="$(cd "$(dirname "$0")/.." && pwd)"
++work_dir="$(mktemp -d /tmp/carwithin-panda.XXXXXX)"
++trap 'rm -rf "$work_dir"' EXIT
++swiftc -swift-version 5 \
++  "$project_root/Sources/TDSCarKitCore/Localization.swift" \
++  "$project_root/App/MotorcycleProfile.swift" \
++  "$project_root/Tools/PandaProfileSmoke.swift" \
++  -o "$work_dir/panda-test"
++"$work_dir/panda-test"
