@@ -15,11 +15,19 @@ jobs:
 
     steps:
       - name: 下载项目源码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: xmz28/CarWithin
           ref: main
           fetch-depth: 1
+
+      - name: 取回熊猫补丁文件
+        run: |
+          set -euo pipefail
+          # 上面检出的是 xmz28/CarWithin，工作区里没有补丁，这里从你自己的仓库拉回来
+          curl -fsSL -o panda.patch "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda.patch"
+          wc -c panda.patch
+          test -s panda.patch || { echo "::error::补丁下载失败或为空"; exit 1; }
 
       - name: 查看 Xcode 版本
         run: xcodebuild -version
@@ -27,9 +35,11 @@ jobs:
       - name: 应用熊猫mini补丁
         run: |
           set -euo pipefail
-          # 补丁文件由你上传到仓库根目录，文件名必须是 panda.patch
-          test -f panda.patch || { echo "::error::找不到 panda.patch，请把它上传到仓库根目录"; exit 1; }
-          git apply panda.patch
+          test -f panda.patch || { echo "::error::找不到 panda.patch"; exit 1; }
+          if ! git apply --verbose panda.patch; then
+            echo "::warning::直接应用失败，改用 --3way 重试"
+            git apply --3way panda.patch
+          fi
           echo "补丁已应用"
           grep -c pandaMini App/MotorcycleProfile.swift
 
@@ -72,7 +82,7 @@ jobs:
           unzip -l CarWithin-熊猫mini-unsigned.ipa | tail -n 8
 
       - name: 上传 IPA（在这里下载）
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: CarWithin-熊猫mini-IPA
           path: CarWithin-熊猫mini-unsigned.ipa
