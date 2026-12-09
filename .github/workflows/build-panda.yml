@@ -43,6 +43,14 @@ jobs:
           echo "补丁已应用"
           grep -c pandaMini App/MotorcycleProfile.swift
 
+      - name: 应用握手变体 B
+        run: |
+          set -uo pipefail
+          # 变体 B：把 pandaMini 控制面对齐到已实车验证的升仕 150D 档位
+          # 只是握手参数调整，未命中也只警告，不影响基础版本构建
+          curl -fsSL -o panda-variant-b.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-b.py" || echo "::warning::变体 B 脚本下载失败"
+          python3 panda-variant-b.py || echo "::warning::变体 B 执行失败，继续使用基础版本"
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
