@@ -65,6 +65,23 @@ jobs:
           python3 panda-variant-c.py || echo "::warning::变体 C 执行失败，继续使用基础版本"
           grep -n "pandaMiniControlFallback" App/PxcConnection.swift || echo "::warning::变体 C 看起来没有生效，请检查上面的跳过提示"
 
+      - name: 应用握手变体 D
+        run: |
+          set -uo pipefail
+          # 变体 D：依据「能出画的参照 app」的真实日志与二进制证据修正协议细节。
+          # 证据 1：参照 app 日志 wireless_car_capture_width=1024 / capture_height=496
+          #         → 熊猫 mini 的采集尺寸固定为 1024x496（不是通用默认 800x384）。
+          # 证据 2：参照 app 二进制 EcpCommands 命令表中 0x00010400 与 0x00010420 成对出现
+          #         （请求/应答对）→ 车机的采集配置请求回 0x00010420，而不是泛应答的 cmd+1。
+          # 证据 3：参照 app 的 CaptureConfig 字段名 width/height/fps/orientation/touchMode/
+          #         supportCodec → 采集配置回包按同一套字段名组织 JSON。
+          # 证据 4：参照 app 日志 wireless_car_requested_fps=0、send_fps_milli=29974
+          #         → 车机不指定帧率时按 30fps 目标走。
+          # 每条替换都做唯一性断言，未命中只警告，不影响基础版本构建。
+          curl -fsSL -o panda-variant-d.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-d.py" || echo "::warning::变体 D 脚本下载失败"
+          python3 panda-variant-d.py || echo "::warning::变体 D 执行失败，继续使用变体 C 版本"
+          grep -n "pandaMiniCaptureRequestReply" App/PxcConnection.swift || echo "::warning::变体 D 看起来没有生效，请检查上面的跳过提示"
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
