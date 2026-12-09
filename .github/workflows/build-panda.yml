@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     # GitHub 免费提供的 Mac 服务器，自带最新版 Xcode，与你的 Mac 系统版本无关
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 40
 
     steps:
