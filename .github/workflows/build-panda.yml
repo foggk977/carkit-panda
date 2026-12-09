@@ -43,6 +43,18 @@ jobs:
           echo "补丁已应用"
           grep -c pandaMini App/MotorcycleProfile.swift
 
+      - name: 准备 MFi 配件身份
+        run: |
+          set -euo pipefail
+          # CarPlay 实车联调需要 MFi 配件身份（certificate.p7b / leaf.cer / private.x963）
+          # generate_project.py 会把 App/BundledIdentity/ 下的文件打进 App 包根目录
+          mkdir -p App/BundledIdentity
+          for f in certificate.p7b leaf.cer private.x963; do
+            curl -fsSL -o "/tmp/$f.b64" "https://raw.githubusercontent.com/foggk977/carkit-panda/main/mfi-identity/$f.b64"
+            python3 -c "import base64,sys; open(sys.argv[2],'wb').write(base64.b64decode(open(sys.argv[1]).read().strip()))" "/tmp/$f.b64" "App/BundledIdentity/$f"
+            wc -c "App/BundledIdentity/$f"
+          done
+
       - name: 生成 Xcode 工程
         run: |
           set -euo pipefail
