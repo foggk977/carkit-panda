@@ -116,6 +116,22 @@ jobs:
           grep -n "识别为蓝牙交接信息" App/PxcConnection.swift || echo "::warning::变体 F 看起来没有生效"
           grep -n "控制帧异常头" App/TailingProtocol.swift || echo "::warning::变体 F 的坏帧取证没有生效"
 
+      - name: 应用握手变体 G
+        run: |
+          set -uo pipefail
+          # 变体 G：依据第 4 份实车日志（4CarWithin-diagnostics.txt，07:41）修复断链。
+          # 证据：变体 F 取证拿到"坏帧"原文 hex=700401004847010038430000...
+          #   逐 u32LE 拆解：command=0x10470, length=0x14748(83784),
+          #   checksum=0x4338 = command^length【完全成立】, identifier 与会话一致。
+          #   → 这是【格式完全合法】的大帧，只是 length=83784 超过旧上限 65536，
+          #     被误判为"控制帧长度或异或校验错误"而断链重试。
+          # 修复：readControl 上限放宽到 1MB（readExactly 支持 8MB），xor 校验不变；
+          #   对 0x10470 显式回 0x10471 空确认；超大帧同步落盘载荷摘要。
+          curl -fsSL -o panda-variant-g.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-g.py" || { echo "::error::变体 G 脚本下载失败"; exit 1; }
+          python3 panda-variant-g.py || echo "::warning::变体 G 有步骤未命中，继续使用变体 F 版本"
+          grep -n "maximumControlLength" App/TailingProtocol.swift || { echo "::error::变体 G 没有生效"; exit 1; }
+          grep -n "case 0x10470" App/PxcConnection.swift || { echo "::error::变体 G 的 0x10470 应答没有生效"; exit 1; }
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
