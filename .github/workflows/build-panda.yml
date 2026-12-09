@@ -21,27 +21,29 @@ jobs:
           ref: main
           fetch-depth: 1
 
-      - name: 取回熊猫补丁文件
+      - name: 应用熊猫mini档位
         run: |
-          set -euo pipefail
-          # 上面检出的是 xmz28/CarWithin，工作区里没有补丁，这里从你自己的仓库拉回来
-          curl -fsSL -o panda.patch "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda.patch"
-          wc -c panda.patch
-          test -s panda.patch || { echo "::error::补丁下载失败或为空"; exit 1; }
+          set -uo pipefail
+          # 这里检出的是 xmz28/CarWithin，工作区里没有我们的改动，从你自己的仓库拉回来。
+          #
+          # 重要：不要再用 git apply panda.patch。
+          # 上游持续更新，git apply 依赖上下文块完全一致，上游只要在 hunk 附近插入一行
+          # （例如新增 case declaredProtocol = 202），补丁就会 "patch does not apply"，
+          # 进而让整条流水线失败（exit code 1）。
+          # panda-apply.py 改用「锚点行定位 + 行内替换/插入」，对上游其它位置的改动免疫。
+          curl -fsSL -o panda-apply.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-apply.py" || { echo "::error::档位脚本下载失败"; exit 1; }
+          test -s panda-apply.py || { echo "::error::档位脚本下载失败或为空"; exit 1; }
+          wc -c panda-apply.py
+
+          # 脚本自带自检：pandaMini 档位没真正落到源码里时会返回非 0
+          if ! python3 panda-apply.py; then
+            echo "::error::熊猫档位脚本执行失败或自检未通过"
+            exit 1
+          fi
+          grep -c pandaMini App/MotorcycleProfile.swift
 
       - name: 查看 Xcode 版本
         run: xcodebuild -version
-
-      - name: 应用熊猫mini补丁
-        run: |
-          set -euo pipefail
-          test -f panda.patch || { echo "::error::找不到 panda.patch"; exit 1; }
-          if ! git apply --verbose panda.patch; then
-            echo "::warning::直接应用失败，改用 --3way 重试"
-            git apply --3way panda.patch
-          fi
-          echo "补丁已应用"
-          grep -c pandaMini App/MotorcycleProfile.swift
 
       - name: 应用握手变体 B
         run: |
