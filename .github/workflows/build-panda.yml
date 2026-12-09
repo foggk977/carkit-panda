@@ -98,6 +98,24 @@ jobs:
             exit 1
           fi
 
+      - name: 应用握手变体 F
+        run: |
+          set -uo pipefail
+          # 变体 F：依据第 2 份实车日志（2CarWithin-diagnostics.txt，20:51–20:53）修正命令语义。
+          # 证据 1：闪退已消失，同步取证日志稳定输出 → 变体 D 的 %@ 修复有效。
+          # 证据 2：0x10400 的 82 字节解出来是蓝牙配对信息
+          #         {"address":"30:4A:C4:4B:6F:58","name":"GEELY_BT","pin":"0000"}，
+          #         根本不是采集配置 → 改回 0x10420 空确认，不再塞采集配置 JSON。
+          # 证据 3：0x104a0 是 SOCKS uplink offer {ctrlPort,dataPort,pwd}，
+          #         上游 PxcCmd.swift 标注 not required → 改回 0x104a1 空确认。
+          # 证据 4：每轮在 0x10400/0x104a0 后收到无法解析的帧（控制帧长度或异或校验错误）→
+          #         readControl 校验失败时同步落盘原始 16 字节 hex，下轮可直接定位协议格式；
+          #         control() 入口同步记录每条入站命令，下轮可看到完整握手序列。
+          curl -fsSL -o panda-variant-f.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-f.py" || { echo "::error::变体 F 脚本下载失败"; exit 1; }
+          python3 panda-variant-f.py || echo "::warning::变体 F 有步骤未命中，继续使用变体 D 版本"
+          grep -n "识别为蓝牙交接信息" App/PxcConnection.swift || echo "::warning::变体 F 看起来没有生效"
+          grep -n "控制帧异常头" App/TailingProtocol.swift || echo "::warning::变体 F 的坏帧取证没有生效"
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
