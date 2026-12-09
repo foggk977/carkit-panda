@@ -51,6 +51,20 @@ jobs:
           curl -fsSL -o panda-variant-b.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-b.py" || echo "::warning::变体 B 脚本下载失败"
           python3 panda-variant-b.py || echo "::warning::变体 B 执行失败，继续使用基础版本"
 
+      - name: 应用握手变体 C
+        run: |
+          set -uo pipefail
+          # 变体 C：实车诊断显示，车机在控制通道下发 0x00010400（82 字节）后彻底静默，
+          # 旧实现把它记成"未命名命令"不回包，而且只监听 10922/10711/10710，
+          # 媒体口与视频口从未被回连，最终 20 秒超时"仪表未完成媒体协商"。
+          # 变体 C 做三件事：监听 5 个候选端口（10922 + 10711/10710 + 10811/10810）、
+          # 控制通道未命名命令自适应应答（能识别采集配置就回 JSON，否则回 cmd+1）、
+          # 车机把拉帧请求发到哪个连接就把哪个连接登记成视频口。
+          # 每条替换都做唯一性断言，未命中只警告，不影响基础版本构建。
+          curl -fsSL -o panda-variant-c.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-c.py" || echo "::warning::变体 C 脚本下载失败"
+          python3 panda-variant-c.py || echo "::warning::变体 C 执行失败，继续使用基础版本"
+          grep -n "pandaMiniControlFallback" App/PxcConnection.swift || echo "::warning::变体 C 看起来没有生效，请检查上面的跳过提示"
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
