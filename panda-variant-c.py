@@ -33,6 +33,7 @@ E. 超时信息带上阶段状态（身份/已配置/已开流/视频已回连�
 """
 
 import os
+import re
 import sys
 
 TARGET = os.path.join("App", "PxcConnection.swift")
@@ -41,10 +42,12 @@ TARGET = os.path.join("App", "PxcConnection.swift")
 
 def variant_ports(src):
     """A1. Variant 里新增多端口候选与视频口判定。"""
-    old = (
-        "        var reverseMediaPorts: (media: UInt16, video: UInt16) "
-        "{ self == .zontes150D || self == .pandaMini ? (10711, 10710) : (10921, 10920) }\n"
-    )
+    match = re.search(
+        r"^        var reverseMediaPorts: \(media: UInt16, video: UInt16\) \{[^\n]*\}\n",
+        src, re.M)
+    if match is None:
+        return src, "<<NOT_FOUND>>", "<<NOT_FOUND>>"
+    old = match.group(0)
     new = old + (
         "        /// 熊猫 mini 车机除了 10711/10710，还可能回连 10811（媒体）/10810（视频）这一组反向端口。\n"
         "        /// 可用工程的默认候选端口表是 10710、10711、10810、10811、10922（去重后最多 5 个）。\n"
@@ -332,6 +335,15 @@ def main():
     with open(TARGET, "r", encoding="utf-8") as handle:
         src = handle.read()
 
+    # 护栏：变体 C 的全部代码都引用 .pandaMini 这个档位。
+    # 如果 panda 补丁没有打上（例如上游源码漂移导致 git apply 失败），
+    # 直接放弃变体 C，避免 Swift 编译报"找不到 .pandaMini"而让整条流水线失败。
+    if "pandaMini" not in src:
+        print("::warning::变体 C 放弃：当前源码里没有 pandaMini 档位，"
+              "说明熊猫补丁没有成功应用，保持基础版本继续编译")
+        print("变体 C 完成：应用 0 项")
+        return
+
     original = src
     applied, skipped = [], []
 
@@ -344,7 +356,7 @@ def main():
         count = src.count(old)
         if count != 1:
             skipped.append("%s（命中 %d 次）" % (name, count))
-            print("::warning::变体 C 跳过：%s（命中 %d 次）" % name)
+            print("::warning::变体 C 跳过：%s（命中 %d 次）" % (name, count))
             continue
         src = src.replace(old, new, 1)
         applied.append(name)
