@@ -132,6 +132,25 @@ jobs:
           grep -n "maximumControlLength" App/TailingProtocol.swift || { echo "::error::变体 G 没有生效"; exit 1; }
           grep -n "case 0x10470" App/PxcConnection.swift || { echo "::error::变体 G 的 0x10470 应答没有生效"; exit 1; }
 
+      - name: 应用握手变体 H
+        run: |
+          set -uo pipefail
+          # 变体 H：依据第 5 份实车日志（1210.txt / 变体 G）取证 + 突破超时。
+          # 变体 G 已全链路成功（iPhone→App CarPlay 视频 avc1.64001F 首关键帧），
+          # 唯一卡点：超时信息「视频已回连=false」——车机把身份/SN/蓝牙/SOCKS/命令表/
+          # 开流全部压在 10922 控制口，从不回连 10710/10810 视频口、也不发 114 拉帧，
+          # 而 App 的 video socket 只在媒体口 dataStart/dataNext 才登记 → video 永远 nil。
+          # H1: 把 0x10470 的 83784 字节 JSON 命令表全文落盘
+          #     Diagnostics/cmds-10470.json（单行 trace 限 8192），并解析 cmds 表每条命令；
+          # H2: 收到 0x10470 时把该 10922 控制连接登记为视频口，解除超时条件；
+          # H3: 预置一帧请求，触发把 iPhone 的 CarPlay 画面经该连接推出（控制口推流实验）；
+          # H4: 0x10610 开流走控制口时也登记视频口（双保险）。
+          curl -fsSL -o panda-variant-h.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-h.py" || { echo "::error::变体 H 脚本下载失败"; exit 1; }
+          python3 panda-variant-h.py || echo "::warning::变体 H 有步骤未命中，继续使用变体 G 版本"
+          grep -n "appendDiagnosticBlob" App/TailingProtocol.swift || { echo "::error::变体 H 落盘辅助没有生效"; exit 1; }
+          grep -n "cmds-10470.json" App/PxcConnection.swift || { echo "::error::变体 H 命令表落盘没有生效"; exit 1; }
+          grep -n "控制口推流实验" App/PxcConnection.swift || { echo "::error::变体 H 视频口登记没有生效"; exit 1; }
+
       - name: 准备 MFi 配件身份
         run: |
           set -euo pipefail
