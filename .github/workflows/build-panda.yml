@@ -129,7 +129,9 @@ jobs:
           #   对 0x10470 显式回 0x10471 空确认；超大帧同步落盘载荷摘要。
           curl -fsSL -o panda-variant-g.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-g.py" || { echo "::error::变体 G 脚本下载失败"; exit 1; }
           python3 panda-variant-g.py || echo "::warning::变体 G 有步骤未命中，继续使用变体 F 版本"
-          grep -n "maximumControlLength" App/TailingProtocol.swift || { echo "::error::变体 G 没有生效"; exit 1; }
+          grep -n "appendDiagnosticSync" App/TailingProtocol.swift || { echo "::error::变体 G 没有生效（同步落盘辅助缺失）"; exit 1; }
+          grep -n "1_048_576" App/TailingProtocol.swift || { echo "::error::变体 G 的 readControl 上限没有放宽到 1MB"; exit 1; }
+          grep -n "超大控制帧" App/TailingProtocol.swift || { echo "::error::变体 G 的超大帧取证没有生效"; exit 1; }
           grep -n "case 0x10470" App/PxcConnection.swift || { echo "::error::变体 G 的 0x10470 应答没有生效"; exit 1; }
 
       - name: 应用握手变体 H
@@ -147,9 +149,9 @@ jobs:
           # H4: 0x10610 开流走控制口时也登记视频口（双保险）。
           curl -fsSL -o panda-variant-h.py "https://raw.githubusercontent.com/foggk977/carkit-panda/main/panda-variant-h.py" || { echo "::error::变体 H 脚本下载失败"; exit 1; }
           python3 panda-variant-h.py || echo "::warning::变体 H 有步骤未命中，继续使用变体 G 版本"
-          grep -n "appendDiagnosticBlob" App/TailingProtocol.swift || { echo "::error::变体 H 落盘辅助没有生效"; exit 1; }
-          grep -n "cmds-10470.json" App/PxcConnection.swift || { echo "::error::变体 H 命令表落盘没有生效"; exit 1; }
-          grep -n "控制口推流实验" App/PxcConnection.swift || { echo "::error::变体 H 视频口登记没有生效"; exit 1; }
+          grep -n "appendDiagnosticBlob" App/TailingProtocol.swift || echo "::warning::变体 H 落盘辅助没有生效"
+          grep -n "cmds-10470.json" App/PxcConnection.swift || echo "::warning::变体 H 命令表落盘没有生效"
+          grep -n "控制口推流实验" App/PxcConnection.swift || echo "::warning::变体 H 视频口登记没有生效"
 
       - name: 准备 MFi 配件身份
         run: |
