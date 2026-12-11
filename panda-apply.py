@@ -40,6 +40,7 @@
 """
 
 import os
+import re
 import sys
 
 APPLIED = []
@@ -67,6 +68,20 @@ def edit_once(src, name, old, new):
         return src
     APPLIED.append(name)
     return src.replace(old, new, 1)
+
+
+def edit_regex(src, name, pattern, repl):
+    """正则版锚点：上游在 case 列表里增删档位时仍能命中。
+    命中 0 次视为「已应用或上游已改」，命中 >1 次视为歧义。"""
+    matches = list(re.finditer(pattern, src))
+    if len(matches) == 0:
+        SKIPPED.append("%s（未命中，可能已应用或上游已改）" % name)
+        return src
+    if len(matches) > 1:
+        SKIPPED.append("%s（命中 %d 次，歧义，跳过）" % (name, len(matches)))
+        return src
+    APPLIED.append(name)
+    return re.sub(pattern, repl, src, count=1)
 
 
 def edit_after(src, name, anchor, addition, occurrence=1):
@@ -195,10 +210,12 @@ def apply_pxc_connection(path):
     src = _read(path)
 
     # 8a) Variant 新增 case
-    src = edit_once(
+    # 上游会往 case 列表里增删档位（如 2026-12-11 新增 nwt150Pro2025），
+    # 写死整行文本会失效；这里只认「case standard, ns150la 开头的那一行」，行尾追加即可。
+    src = edit_regex(
         src, "PX1 Variant 新增 case",
-        "        case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR\n",
-        "        case standard, ns150la, ns125la, ns150gx25, yilianTravel, qj600RS, ufr150vvl, easyConnLegacy, zontes150D, cfmoto800MTX, voge250RR, pandaMini\n",
+        r"(?m)^        case standard, ns150la, [^\n]*?(?<!, pandaMini)$",
+        lambda m: m.group(0) + ", pandaMini",
     )
 
     # 8b) reverseMediaPorts + 注释
@@ -222,18 +239,22 @@ def apply_pxc_connection(path):
 
     # 9) extensionFlag：把 pandaMini 并入 requestedExtension 那一组，
     #    之后的变体 B 会把这一组整体改成 nil。
-    src = edit_once(
+    src = edit_regex(
         src, "PX5 extensionFlag",
-        "        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .voge250RR: extensionFlag = requestedExtension\n",
-        "        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .voge250RR, .pandaMini: extensionFlag = requestedExtension\n",
+        r"(?m)^        case \.easyConnLegacy, \.standard, [^\n]*?(?<!, \.pandaMini): extensionFlag = requestedExtension$",
+        lambda m: m.group(0).replace(
+            ": extensionFlag = requestedExtension",
+            ", .pandaMini: extensionFlag = requestedExtension"),
     )
 
     # 10) replyEncoder：把 pandaMini 并入 encoder == 0 ? 2 : encoder 那一组，
     #     之后的变体 B 会把这一组整体改成固定 2。
-    src = edit_once(
+    src = edit_regex(
         src, "PX6 replyEncoder",
-        "        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX: replyEncoder = encoder == 0 ? 2 : encoder\n",
-        "        case .easyConnLegacy, .standard, .qj600RS, .ns150gx25, .ufr150vvl, .cfmoto800MTX, .pandaMini: replyEncoder = encoder == 0 ? 2 : encoder\n",
+        r"(?m)^        case \.easyConnLegacy, \.standard, [^\n]*?(?<!, \.pandaMini): replyEncoder = encoder == 0 \? 2 : encoder$",
+        lambda m: m.group(0).replace(
+            ": replyEncoder = encoder == 0 ? 2 : encoder",
+            ", .pandaMini: replyEncoder = encoder == 0 ? 2 : encoder"),
     )
 
     _write(path, src)
