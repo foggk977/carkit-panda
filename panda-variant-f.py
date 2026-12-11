@@ -139,12 +139,20 @@ def f4_trace_commands(src):
 # F3(实现). readControl 校验失败时同步落盘坏帧原文
 # ----------------------------------------------------------------------
 def f3_bad_frame_dump(src):
-    old = '''        guard (16...65_536).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {
-            throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))
-        }
+    """F3. readControl 校验失败时同步落盘原始 16 字节头。
+
+    上游 2026-12-11（PR #312）把 readControl 的长度上限参数化成
+    `maximumLength`，guard 从 `(16...65_536).contains(length)` 改成
+    `(16...Int(maximumLength)).contains(length)`，整段 guard 文本不再稳定。
+
+    这里不再锚定 guard 行，改锚定 guard 失败分支里那一行
+    `throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))`
+    —— 它在新旧两种上游形态下都恰好出现一次，且位于 guard 的 else 分支内，
+    取证代码插在它前面即可，变量 head/command/length 都在作用域内。
+    """
+    old = '''            throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))
 '''
-    new = '''        guard (16...65_536).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {
-            // 熊猫 mini 联调取证：把无法解析的控制头同步落盘，断链也不会随异步队列丢失。
+    new = '''            // 熊猫 mini 联调取证：把无法解析的控制头同步落盘，断链也不会随异步队列丢失。
             let hex = head.map { String(format: "%02x", UInt32($0)) }.joined()
             let ascii = String(data: head, encoding: .utf8)?.prefix(40) ?? ""
             let line = "控制帧异常头 hex=\\(hex) ascii=\\(ascii)\\n"
@@ -161,7 +169,6 @@ def f3_bad_frame_dump(src):
                 try? bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
             throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))
-        }
 '''
     return sub_once(src, old, new, "F3")
 
