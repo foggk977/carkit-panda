@@ -174,7 +174,9 @@ jobs:
 
       - name: 编译 iOS 真机包
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          # 2026-12-11：把完整编译输出落盘，并把 Swift 错误行提升为 annotation，
+          # 这样即使不展开日志也能在 Annotations 里直接看到编译器报错。
           xcodebuild \
             -project TDSCarKit.xcodeproj \
             -scheme TDSCarKit \
@@ -186,7 +188,13 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.hanlinzhou.SameDeviceCarPlayPoC \
             -derivedDataPath build/source \
-            build
+            build 2>&1 | tee /tmp/xcodebuild.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::xcodebuild 失败（exit $STATUS），编译器错误如下："
+            grep -nE "error:|BUILD FAILED|fatal error|Compilation failed" /tmp/xcodebuild.log | head -40 || true
+          fi
+          exit "$STATUS"
 
       - name: 打包成 IPA
         run: |
