@@ -51,46 +51,36 @@ def sub_once(src, old, new, name):
 # G1+G2. 放宽 readControl 长度上限 + 超大帧同步取证
 # ----------------------------------------------------------------------
 def g1_readcontrol_limit(src):
-    old = '''        let command = head.uint32LE(0), length = Int(head.uint32LE(4))
-        guard (16...65_536).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {
-            // 熊猫 mini 联调取证：把无法解析的控制头同步落盘，断链也不会随异步队列丢失。
-            let hex = head.map { String(format: "%02x", UInt32($0)) }.joined()
-            let ascii = String(data: head, encoding: .utf8)?.prefix(40) ?? ""
-            let line = "控制帧异常头 hex=\\(hex) ascii=\\(ascii)\\n"
-            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("Diagnostics", isDirectory: true)
-            let file = folder.appendingPathComponent("current.log")
-            let bytes = Data(line.utf8)
-            if let handle = try? FileHandle(forWritingTo: file) {
-                defer { try? handle.close() }
-                try? handle.seekToEnd()
-                try? handle.write(contentsOf: bytes)
-            } else {
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try? bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
-            throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))
-        }
-'''
-    new = '''        let command = head.uint32LE(0), length = Int(head.uint32LE(4))
-        // 2026-12-10 实车证据（变体 G）：车机会下发 length=83784 的【合法】大帧
-        // (command 0x10470, xor 校验成立)，旧上限 65536 会把它误判成坏帧并断链。
-        // readExactly 本身支持到 8MB，这里放宽到 1MB 以容纳大配置/证书帧。
-        let maximumControlLength = 1_048_576
-        guard (16...maximumControlLength).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {
-            // 联调取证：把无法解析的控制头同步落盘，断链也不会随异步队列丢失。
-            let hex = head.map { String(format: "%02x", UInt32($0)) }.joined()
-            let ascii = String(data: head, encoding: .utf8)?.prefix(40) ?? ""
-            let line = "控制帧异常头 hex=\\(hex) ascii=\\(ascii)\\n"
-            Self.appendDiagnosticSync(line)
-            throw TailingError.protocolFailure(CWL("控制帧长度或异或校验错误"))
-        }
-        if length > 65_536 {
-            let tag = String(format: "0x%08x", command)
-            Self.appendDiagnosticSync("超大控制帧 \\(tag) length=\\(length) id=0x\\(String(format: "%08x", head.uint32LE(12)))\\n")
-        }
-'''
-    return sub_once(src, old, new, "G1")
+    """G1. 把 readControl 的控制帧长度上限从 65536 放宽到 1MB。
+
+    上游 2026-12-11（PR #312）把上限参数化成 `maximumLength: UInt32 = 65_536`，
+    旧版写死 65536 的 guard 文本整体消失。这里改成「改默认值」的方式：
+    只替换签名里的默认参数值，无论上游是旧形态
+        static func readControl(_ read: ...) throws -> Control
+    还是新形态
+        static func readControl(maximumLength: UInt32 = 65_536, requiresXORTag: Bool = true, ...)
+    都能命中；因为默认值是所有调用点的兜底，一改全生效，
+    不需要去动函数体里的 guard 行。
+    """
+    # 形态 A（当前上游）：参数化签名
+    old_a = "    static func readControl(maximumLength: UInt32 = 65_536, requiresXORTag: Bool = true,\n"
+    new_a = "    static func readControl(maximumLength: UInt32 = 1_048_576, requiresXORTag: Bool = true,\n"
+    if src.count(old_a) == 1:
+        return sub_once(src, old_a, new_a, "G1")
+
+    # 形态 B（更早的上游）：签名带 maximumLength 但没有 requiresXORTag
+    old_b = "    static func readControl(maximumLength: UInt32 = 65_536,\n"
+    new_b = "    static func readControl(maximumLength: UInt32 = 1_048_576,\n"
+    if src.count(old_b) == 1:
+        return sub_once(src, old_b, new_b, "G1")
+
+    # 形态 C（最初的上游）：没有 maximumLength 参数，上限写死在 guard 里
+    old_c = "        guard (16...65_536).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {\n"
+    new_c = "        guard (16...1_048_576).contains(length), head.uint32LE(8) == command ^ UInt32(length) else {\n"
+    if src.count(old_c) == 1:
+        return sub_once(src, old_c, new_c, "G1")
+
+    return src, False, 0
 
 
 def g2_sync_helper(src):
@@ -137,11 +127,32 @@ def g3_ack_10470(src):
     return src.replace(anchor, insertion + anchor, 1), True, 1
 
 
+# ----------------------------------------------------------------------
+# G4. 超大控制帧（>65536）同步落盘取证
+#     上游 2026-12-11 把 readControl 参数化后，guard 行不再稳定，
+#     这里锚定「读取载荷」这一行（两种形态都存在且唯一），
+#     在其后插入超大帧摘要记录。
+# ----------------------------------------------------------------------
+def g4_big_frame_dump(src):
+    old = "        let payload = try read(length - 16)\n"
+    new = '''        if length > 65_536 {
+            // 2026-12-10 实车证据（变体 G）：车机会下发 length=83784 的合法大帧
+            // (command 0x10470)，这里同步落盘摘要，便于下一轮看清车机到底下发什么。
+            let tag = String(format: "0x%08x", command)
+            let ident = String(format: "0x%08x", head.uint32LE(12))
+            Self.appendDiagnosticSync("超大控制帧 \\(tag) length=\\(length) id=\\(ident)\\n")
+        }
+        let payload = try read(length - 16)
+'''
+    return sub_once(src, old, new, "G4")
+
+
 def main():
     ok = True
     for path, steps in [
         (TP, [("G1 readControl 放宽上限到 1MB", g1_readcontrol_limit),
-              ("G2 同步落盘辅助方法", g2_sync_helper)]),
+              ("G2 同步落盘辅助方法", g2_sync_helper),
+              ("G4 超大控制帧落盘", g4_big_frame_dump)]),
         (PXC, [("G3 0x10470 显式空确认", g3_ack_10470)]),
     ]:
         if not os.path.exists(path):
