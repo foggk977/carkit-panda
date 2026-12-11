@@ -115,9 +115,21 @@ def accept_video_port(src):
 
 
 def serve_fail_on_close(src):
-    """A5. serve() 的断链判定同样按候选端口。"""
-    old = "            let failOnClose = (port == variant.reverseMediaPorts.video && (variant.respondsToEveryPull || (variant == .cfmoto800MTX && isCurrentVideo(socket))))\n"
-    new = "            let failOnClose = (variant.isVideoPort(port) && (variant.respondsToEveryPull || (variant == .cfmoto800MTX && isCurrentVideo(socket))))\n"
+    """A5. serve() 的断链判定同样按候选端口。
+
+    上游 2026-12-11（PR #313）把 failOnClose 的第二个条件从
+    `variant == .cfmoto800MTX` 改成了 `variant.sendsControlHeartbeat`，
+    整行文本不再稳定。这里只锚定行首稳定的 `let failOnClose = (` 与
+    `port == variant.reverseMediaPorts.video`，把端口判定换成 isVideoPort，
+    行尾条件保持上游原样（两种形态都兼容）。
+    """
+    match = re.search(
+        r"^(            let failOnClose = \()port == variant\.reverseMediaPorts\.video",
+        src, re.M)
+    if match is None:
+        return src, "<<NOT_FOUND>>", "<<NOT_FOUND>>"
+    old = match.group(0)
+    new = "            let failOnClose = (variant.isVideoPort(port)"
     return src, old, new
 
 
