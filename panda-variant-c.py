@@ -248,14 +248,14 @@ def control_helpers(src):
 
 def media_data_start_adopt(src):
     """D. 媒体通道收到开流请求时，登记视频口。"""
+    # 上游会在 `case Command.dataStart:` 与通用逻辑之间插入 voge250RR 分支，
+    # 因此锚点不带 case 行，只认这唯一的三行通用逻辑（新旧源码均唯一）。
     old = (
-        "        case Command.dataStart:\n"
         "            condition.lock()\n"
         "            guard configured else { condition.unlock(); throw TailingError.protocolFailure(\"仪表在媒体配置前请求开流\") }\n"
         "            condition.unlock()\n"
     )
     new = (
-        "        case Command.dataStart:\n"
         "            condition.lock()\n"
         "            guard configured else { condition.unlock(); throw TailingError.protocolFailure(\"仪表在媒体配置前请求开流\") }\n"
         "            condition.unlock()\n"
